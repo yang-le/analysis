@@ -322,4 +322,228 @@ theorem Int.mul_right_cancel₀ (a b c : Int) (h : a * c = b * c) (hc : c ≠ 0)
     linarith
   grind only [mul_eq_zero]
 
+/--
+定义 4.1.10 整数的序
+
+设$`n, m`是整数，我们称*$`n`大于或等于$`m`*，记作$`n ≥ m`或者$`m ≤ n`，当且仅当存在某个自然数$`a`使得$`n = m + a`。
+我们称*$`n`严格大于$`m`*，并记作$`n > m`或者$`m < n`，当且仅当$`n ≥ m`且$`n ≠ m`.
+-/
+instance Int.instLE : LE Int where
+  le n m := ∃ a : ℕ, m = n + a
+
+instance Int.instLT : LT Int where
+  lt n m := n ≤ m ∧ n ≠ m
+
+theorem Int.le_iff (a b : Int) : a ≤ b ↔ ∃ t : ℕ, b = a + t := by rfl
+
+theorem Int.lt_iff (a b : Int) : a < b ↔ (∃ t : ℕ, b = a + t) ∧ a ≠ b := by rfl
+
+/--
+引理 4.1.11 序的性质
+
+1. $`a > b`当且仅当$`a - b`是一个正的自然数。
+2. （加法保持序不变）如果$`a > b`，那么$`a + c > b + c`.
+3. （正的乘法保持序不变）如果$`a > b`并且$`c`是正的，那么$`ac > bc`.
+4. （负运算反序）如果$`a > b`，那么$`-a < -b`.
+5. （序是可传递的）如果$`a > b`且$`b > c`，那么$`a > c`.
+6. （序的三歧性）命题$`a > b`、$`a < b`和$`a = b`中恰有一个为真。
+-/
+theorem Int.lt_iff_exists_positive_difference (a b : Int) : a < b ↔ ∃ n : ℕ, n ≠ 0 ∧ b = a + n := by
+  constructor
+  · intro ⟨⟨n, h1⟩, h2⟩
+    use n
+    refine ⟨?_, h1⟩
+    by_contra
+    simp [this ▸ h1] at h2
+  · intro ⟨n, h1, h2⟩
+    use ⟨n, h2⟩
+    by_contra
+    have : n = 0 := by
+      simp [this] at h2
+      change n —— 0 = 0 —— 0 at h2
+      simp [eq] at h2
+      assumption
+    contradiction
+
+theorem Int.add_lt_add_right {a b : Int} (c : Int) (h : a < b) : a + c < b + c := by rw [lt_iff] at *; grind
+
+theorem Int.mul_lt_mul_of_pos_right {a b c : Int} (hab : a < b) (hc : 0 < c) : a * c < b * c := by
+  obtain ⟨⟨t, ht⟩, hab⟩ := hab
+  obtain ⟨⟨c', hc'⟩, hc⟩ := hc
+  constructor
+  · use c' * t
+    grind
+  · by_contra
+    have := mul_right_cancel₀ _ _ _ this hc.symm
+    contradiction
+
+theorem Int.neg_ge_neg {a b : Int} (h : b < a) : -a < -b := by rw [lt_iff] at *; grind
+
+theorem Int.lt_trans {a b c : Int} (hab : a < b) (hbc : b < c) : a < c := by
+  rw [lt_iff_exists_positive_difference] at *
+  use hab.choose + hbc.choose
+  grind
+
+theorem Int.trichotomous' (a b : Int) : a > b ∨ a < b ∨ a = b := by
+  by_cases h : a ≤ b
+  · obtain ⟨t, hab⟩ := h
+    by_cases ht : t = 0
+    · right; right; simp [hab, ht]
+    · right; left
+      rw [lt_iff_exists_positive_difference]
+      use t
+  · left; simp
+    rw [lt_iff]
+    rw [le_iff] at h
+    push Not at h
+    let t' := a - b
+    obtain (ht | ht | ht) := Int.trichotomous t'
+    · have : b = a := by grind
+      grind [h 0]
+    · grind
+    · grind
+
+theorem Int.not_gt_and_lt (a b : Int) : ¬(a > b ∧ a < b) := by
+  by_contra ⟨h1, h2⟩
+  let t := a - b
+  have tpos : t.IsPos := by
+    simp at h1
+    rw [lt_iff_exists_positive_difference] at h1
+    grind
+  have tneg : t.IsNeg := by
+    rw [lt_iff_exists_positive_difference] at h2
+    grind
+  exact not_pos_neg _ ⟨tpos, tneg⟩
+
+theorem Int.not_gt_and_eq (a b : Int) : ¬(a > b ∧ a = b) := by
+  by_contra ⟨h1, h2⟩
+  let t := a - b
+  have tpos : t.IsPos := by
+    simp at h1
+    rw [lt_iff_exists_positive_difference] at h1
+    grind
+  exact not_pos_zero _ ⟨by grind, tpos⟩
+
+theorem Int.not_lt_and_eq (a b : Int) : ¬(a < b ∧ a = b) := by
+  by_contra ⟨h1, h2⟩
+  let t := a - b
+  have tneg : t.IsNeg := by
+    rw [lt_iff_exists_positive_difference] at h1
+    grind
+  exact not_pos_neg _ ⟨by grind, tneg⟩
+
+instance Int.decidableRel : DecidableRel (· ≤ · : Int → Int → Prop) := by
+  intro n m
+  have : ∀ (n : PreInt) (m : PreInt),
+      Decidable (Quotient.mk PreInt.instSetoid n ≤ Quotient.mk PreInt.instSetoid m) := by
+    intro ⟨a, b⟩ ⟨c, d⟩
+    change Decidable (a —— b ≤ c —— d)
+    cases (a + d).decLe (b + c) with
+      | isTrue h =>
+        apply isTrue
+        use b + c - a - d
+        change c —— d = a —— b + (b + c - a - d) —— 0
+        simp [add_eq, eq]; omega
+      | isFalse h =>
+        apply isFalse
+        revert h; contrapose; intro ⟨t, ht⟩
+        change c —— d = a —— b + t —— 0 at ht
+        simp [add_eq, eq] at ht; omega
+  exact Quotient.recOnSubsingleton₂ n m this
+
+lemma Int.is_additive_identity_iff_eq_0 (b : Int) : (∀ a, a = a + b) ↔ b = 0 := by
+  refine ⟨?_, by simp⟩
+  intro h
+  have := h 0
+  simp at this
+  exact this.symm
+
+instance Int.instLinearOrder : LinearOrder Int where
+  le_refl a := by use 0; simp
+  le_trans a b c hab hbc := by
+    obtain ⟨t1, hab⟩ := hab
+    obtain ⟨t2, hbc⟩ := hbc
+    use t1 + t2; grind
+  lt_iff_le_not_ge a b := by
+    constructor
+    · intro hab
+      obtain ⟨t, ht, rfl⟩ := (lt_iff_exists_positive_difference _ _).mp hab
+      constructor
+      · use t
+      · rw [le_iff]
+        push Not
+        intro t'
+        by_contra
+        obtain ⟨a1, a2, ha⟩ := eq_diff a
+        rw [ha] at this
+        change a1 —— a2 = a1 —— a2 + t —— 0 + t' —— 0 at this
+        simp [add_eq, eq] at this
+        have : t = 0 := by omega
+        contradiction
+    · intro ⟨⟨t, h1⟩, h2⟩
+      rw [le_iff] at h2
+      push Not at h2
+      use ⟨t, h1⟩; grind
+  le_antisymm a b hab hba := by
+    obtain ⟨t1, h1⟩ := hab
+    obtain ⟨t2, h2⟩ := hba
+    obtain ⟨b1, b2, hb⟩ := eq_diff b
+    rw [h2, hb] at h1
+    change b1 —— b2 = b1 —— b2 + t2 —— 0 + t1 —— 0 at h1
+    simp [add_eq, eq] at h1
+    simp [show t2 = 0 by omega] at h2
+    assumption
+  le_total a b := by
+    by_cases h : a ≤ b
+    · left; exact h
+    · right
+      rw [le_iff] at *
+      push Not at h
+      let t := a - b
+      obtain (ht | ht | ht) := Int.trichotomous t
+      · have : b = a := by grind
+        grind [h 0]
+      · grind
+      · grind
+  toDecidableLE := decidableRel
+
+/--
+习题 4.1.3
+-/
+theorem Int.neg_one_mul (a : Int) : -1 * a = -a := by ring
+
+/--
+习题 4.1.8
+-/
+theorem Int.no_induction : ∃ P : Int → Prop, (P 0 ∧ ∀ n, P n → P (n + 1)) ∧ ¬∀ n, P n := by
+  use (· ≥ 0)
+  simp
+  constructor
+  · intro n ⟨t, ht⟩
+    use t + 1
+    simp [ht]
+  · use -1
+    decide
+
+lemma Int.sq_nonneg_of_pos (n : Int) (h : 0 ≤ n) : 0 ≤ n * n := by
+  obtain ⟨t, ht⟩ := h
+  use t * t
+  simp [ht]
+
+/--
+习题 4.1.9
+-/
+theorem Int.sq_nonneg (n : Int) : 0 ≤ n * n := by
+  obtain (h | h | h) := trichotomous n
+  · simp [h]
+  all_goals
+    obtain ⟨t, ht⟩ := h
+    use t * t
+    simp [ht]
+
+theorem Int.sq_nonneg' (n : Int) : ∃ (m : Nat), n * n = m := by
+  obtain ⟨m, h⟩ := sq_nonneg n
+  use m
+  simp [h]
+
 end Section_4_1
