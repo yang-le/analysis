@@ -546,4 +546,42 @@ theorem Int.sq_nonneg' (n : Int) : ∃ (m : Nat), n * n = m := by
   use m
   simp [h]
 
+abbrev Int.equivInt : Int ≃ ℤ where
+  toFun := Quotient.lift (fun ⟨a, b⟩ ↦ a - b) (by
+    intro ⟨a, b⟩ ⟨c, d⟩ h
+    simp at *
+    omega
+  )
+  invFun z := match z with
+    | .ofNat n => n —— 0
+    | .negSucc n => 0 —— n.succ
+  left_inv n := by
+    obtain ⟨a, b, rfl⟩ := eq_diff n; simp
+    rcases h : (a : ℤ) - b with (m | m) <;>
+    simp [eq] <;> grind
+  right_inv n := by cases n with
+    | ofNat _ => simp
+    | negSucc _ => simp; omega
+
+abbrev Int.equivInt_ordered_ring : Int ≃+*o ℤ where
+  toEquiv := equivInt
+  map_add' x y := by
+    obtain ⟨x1, x2, rfl⟩ := eq_diff x
+    obtain ⟨y1, y2, rfl⟩ := eq_diff y
+    simp [add_eq]; ring
+  map_mul' x y := by
+    obtain ⟨x1, x2, rfl⟩ := eq_diff x
+    obtain ⟨y1, y2, rfl⟩ := eq_diff y
+    simp [mul_eq]; ring
+  map_le_map_iff' := by
+    intro x y
+    obtain ⟨x1, x2, rfl⟩ := eq_diff x
+    obtain ⟨y1, y2, rfl⟩ := eq_diff y
+    simp [le_iff]
+    change (x1 : ℤ) ≤ y1 - y2 + x2 ↔ ∃ t, y1 —— y2 = x1 —— x2 + t —— 0
+    simp [add_eq, eq]
+    refine ⟨?_, by omega⟩; intro
+    use (y1 - y2 + x2 - (x1 : ℤ)).toNat
+    omega
+
 end Section_4_1
