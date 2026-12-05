@@ -88,10 +88,22 @@ theorem Rat.add_eq (a c : ℤ) {b d : ℤ} (hb : b ≠ 0) (hd : d ≠ 0) :
     (a // b) + (c // d) = (a * d + b * c) // (b * d) := by
   simp only [formalDiv, hb, hd, ne_eq, not_false_eq_true, ↓reduceDIte]; rfl
 
+/--
+定义 4.2.2 有理数的乘法
+
+如果$`a // b`和$`c // d`是有理数，我们定义它们的乘积为
+$$`(a // b) * (c // d) := (ac) // (bd)`
+-/
 theorem Rat.mul_eq (a c : ℤ) {b d : ℤ} (hb : b ≠ 0) (hd : d ≠ 0) :
     (a // b) * (c // d) = (a * c) // (b * d) := by
   simp only [formalDiv, hb, hd, ne_eq, not_false_eq_true, ↓reduceDIte]; rfl
 
+/--
+定义 4.2.2 有理数的负运算
+
+如果$`a // b`是有理数，我们定义负运算为
+$$`-(a // b) := (-a) // b`
+-/
 theorem Rat.neg_eq (a : ℤ) {b : ℤ} (hb : b ≠ 0) : -(a // b) = (-a) // b := by
   convert Quotient.lift_mk _ _ _ <;> simp [hb]
 
@@ -408,5 +420,181 @@ theorem Rat.trichotomous' (x y : Rat) : x > y ∨ x < y ∨ x = y := by
     rw [gt_iff]
     rw [lt_iff] at h
     grind only [trichotomous]
+
+theorem Rat.not_gt_and_lt (x y : Rat) : ¬(x > y ∧ x < y) := by
+  rw [gt_iff, lt_iff]
+  exact not_pos_and_neg _
+
+theorem Rat.not_gt_and_eq (x y : Rat) : ¬(x > y ∧ x = y) := by
+  rw [gt_iff]
+  grind only [not_zero_and_pos]
+
+theorem Rat.not_lt_and_eq (x y : Rat) : ¬(x < y ∧ x = y) := by
+  rw [lt_iff]
+  grind only [not_zero_and_neg]
+
+theorem Rat.antisymm (x y : Rat) : x < y ↔ y > x := by simp
+
+theorem Rat.lt_trans {x y z : Rat} (hxy : x < y) (hyz : y < z) : x < z := by
+  rw [lt_iff] at *
+  obtain ⟨r1, ⟨⟨a1, b1, a1pos, b1pos, h1ab⟩, hr1⟩⟩ := hxy
+  obtain ⟨r2, ⟨⟨a2, b2, a2pos, b2pos, h2ab⟩, hr2⟩⟩ := hyz
+  use z - x; simp
+  rw [show z - x = r1 + r2 by grind]
+  use a1 * b2 + a2 * b1, b1 * b2
+  split_ands
+  on_goal 1 2 => positivity
+  simp [h1ab, h2ab, show b1 ≠ 0 by omega, show b2 ≠ 0 by omega, coe_Int_eq, div_eq, inv_eq, mul_eq, add_eq, mul_comm]
+
+theorem Rat.add_lt_add_right {x y : Rat} (z : Rat) (hxy : x < y) : x + z < y + z := by simpa [lt_iff]
+
+theorem Rat.mul_lt_mul_right {x y z : Rat} (hxy : x < y) (hz : z.isPos) : x * z < y * z := by
+  rw [lt_iff] at *
+  use y * z - x * z; simp
+  obtain ⟨r1, ⟨⟨a1, b1, a1pos, b1pos, h1ab⟩, hr1⟩⟩ := hxy
+  obtain ⟨a2, b2, a2pos, b2pos, h2ab⟩ := hz
+  use a1 * a2, b1 * b2
+  split_ands
+  on_goal 1 2 => positivity
+  rw [show y * z - x * z = r1 * z by grind]
+  simp [h1ab, h2ab, show b1 ≠ 0 by omega, show b2 ≠ 0 by omega, coe_Int_eq, div_eq, inv_eq, mul_eq]
+
+instance Rat.decidableRel : DecidableRel (· ≤ · : Rat → Rat → Prop) := by
+  intro n m
+  have : ∀ (n : PreRat) (m : PreRat),
+      Decidable (Quotient.mk PreRat.instSetoid n ≤ Quotient.mk PreRat.instSetoid m) := by
+    intro ⟨a, b, hb⟩ ⟨c, d, hd⟩
+    cases (0 : ℤ).decLe (b * d) with
+      | isTrue hbd =>
+        cases (a * d).decLe (b * c) with
+          | isTrue h =>
+            apply isTrue
+            by_cases a * d = b * c
+            · right; simpa [Quotient.eq, mul_comm]
+            · left
+              have : a * d < b * c := by omega
+              rw [lt_iff]
+              use c // d - a // b
+              constructor
+              · use b * c - a * d, b * d
+                split_ands
+                on_goal 1 2 => positivity
+                simp [hb, hd, coe_Int_eq, div_eq, inv_eq, mul_eq, sub_eq, neg_eq, add_eq, mul_comm]
+              · grind
+          | isFalse h =>
+            apply isFalse
+            simp at h
+            suffices : (⟦{ numerator := a, denominator := b, nonzero := hb }⟧ : Rat) > ⟦{ numerator := c, denominator := d, nonzero := hd }⟧
+            · by_contra (h | h)
+              · grind [not_gt_and_lt]
+              · grind [not_gt_and_eq]
+            · rw [gt_iff]
+              use a * d - b * c, b * d
+              split_ands
+              on_goal 1 2 => positivity
+              have : ↑(a * d - b * c) / ↑(b * d) = a // b - c // d := by
+                simp [hb, hd, coe_Int_eq, div_eq, inv_eq, mul_eq, sub_eq, neg_eq, add_eq]
+              grind
+      | isFalse hbd =>
+        cases (b * c).decLe (a * d) with
+          | isTrue h =>
+            apply isTrue
+            by_cases a * d = b * c
+            · right; simpa [Quotient.eq, mul_comm]
+            · left
+              have : a * d > b * c := by omega
+              rw [lt_iff]
+              use c // d - a // b
+              constructor
+              · use a * d - b * c, -b * d
+                split_ands
+                on_goal 1 2 => grind
+                simp [hb, hd, coe_Int_eq, div_eq, inv_eq, mul_eq, sub_eq, neg_eq, add_eq, mul_comm, eq]; ring
+              · grind
+          | isFalse h =>
+            apply isFalse
+            simp at h
+            suffices : (⟦{ numerator := a, denominator := b, nonzero := hb }⟧ : Rat) > ⟦{ numerator := c, denominator := d, nonzero := hd }⟧
+            · by_contra (h | h)
+              · grind [not_gt_and_lt]
+              · grind [not_gt_and_eq]
+            · rw [gt_iff]
+              use b * c - a * d, -b * d
+              split_ands
+              on_goal 1 2 => grind
+              have : ↑(a * d - b * c) / ↑(b * d) = a // b - c // d := by
+                simp [hb, hd, coe_Int_eq, div_eq, inv_eq, mul_eq, sub_eq, neg_eq, add_eq]
+              grind
+  exact Quotient.recOnSubsingleton₂ n m this
+
+instance Rat.instLinearOrder : LinearOrder Rat where
+  le_refl a := by simp [le_iff]
+  le_trans a b c hab hbc := by
+    simp [le_iff] at *
+    grind [lt_trans]
+  lt_iff_le_not_ge a b := by
+    simp [le_iff]
+    refine ⟨?_, by grind⟩
+    intro hab
+    refine ⟨by grind, ?_⟩
+    grind [not_gt_and_lt, not_lt_and_eq]
+  le_antisymm a b hab hba := by
+    simp [le_iff] at *
+    grind [not_gt_and_lt, not_lt_and_eq]
+  le_total a b := by
+    simp [le_iff]
+    grind [trichotomous']
+  toDecidableLE := decidableRel
+
+instance Rat.instIsStrictOrderedRing : IsStrictOrderedRing Rat where
+  add_le_add_left a b hab c := by
+    rw [le_iff] at *
+    grind [add_lt_add_right]
+  add_le_add_right a b hab c := by
+    rw [le_iff] at *
+    grind [add_lt_add_right, add_comm]
+  mul_lt_mul_of_pos_left a ha b c hbc := by
+    change a > 0 at ha
+    simp [gt_iff] at ha
+    grind [mul_lt_mul_right, mul_comm]
+  mul_lt_mul_of_pos_right a ha b c hbc := by
+    change a > 0 at ha
+    simp [gt_iff] at ha
+    grind [mul_lt_mul_right]
+  le_of_add_le_add_left a b c h := by
+    rw [le_iff] at *
+    obtain (h | h) := h
+    · left
+      have := add_lt_add_right (-a) h
+      simp at this
+      assumption
+    · right
+      simp at h
+      assumption
+  zero_le_one := by decide
+
+/--
+习题 4.2.6
+-/
+theorem Rat.mul_lt_mul_right_of_neg (x y z : Rat) (hxy : x < y) (hz : z.isNeg) : x * z > y * z := by
+  obtain ⟨z', hz'⟩ := hz
+  have := mul_lt_mul_right hxy hz'.1
+  rw [show z' = -z by simp [hz'.2]] at this
+  grind
+
+abbrev Rat.equivRat : Rat ≃ ℚ where
+  toFun := Quotient.lift (fun ⟨a, b, h⟩ ↦ a / b) (by
+    intro ⟨a, b, hb⟩ ⟨c, d, hd⟩ h
+    simp at *
+    field_simp
+    exact_mod_cast (by simpa [mul_comm] using h)
+  )
+  invFun := fun n : ℚ ↦ (n : Rat)
+  left_inv n := by
+    obtain ⟨a, b, hb⟩ := n
+    simp [hb, coe_Int_eq, div_eq, inv_eq, mul_eq]
+    simp [hb, formalDiv]; rfl
+  right_inv n := by
+    simp [Rat.cast, RatCast.ratCast, Rat.num_div_den]
 
 end Section_4_2
