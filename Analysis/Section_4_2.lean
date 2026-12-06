@@ -597,4 +597,118 @@ abbrev Rat.equivRat : Rat ≃ ℚ where
   right_inv n := by
     simp [Rat.cast, RatCast.ratCast, Rat.num_div_den]
 
+abbrev Rat.equivRat_order : Rat ≃o ℚ where
+  toEquiv := equivRat
+  map_rel_iff' := by
+    intro x y
+    obtain ⟨a, b, hb, rfl⟩ := eq_diff x
+    obtain ⟨c, d, hd, rfl⟩ := eq_diff y
+    simp [hb, hd]
+    constructor
+    · intro h
+      by_cases h : a / (b : ℚ) = c / d
+      · right
+        simp [hb, hd, eq, mul_comm]
+        field_simp [hb, hd] at h
+        exact_mod_cast h
+      · left
+        have h : (a : ℚ) / b < c / d := by grind
+        use (b * c - a * d) // (b * d)
+        simp [hb, hd, sub_eq, neg_eq, add_eq, eq]; ring
+        simp [← coe_Rat_eq (b * c - a * d) (show b * d ≠ 0 by
+          by_contra
+          rw [mul_eq_zero] at this
+          grind
+        )]
+        by_cases hbd : (b : ℚ) * d > 0
+        · use (b * c - a * d), b * d; simp
+          constructor
+          · have := mul_lt_mul_of_pos_right h hbd
+            rw [show (a : ℚ) / b * (b * d) = a * d by field,
+                show (c : ℚ) / d * (b * d) = b * c by field] at this
+            exact_mod_cast this
+          · exact_mod_cast hbd
+        · have hbd : (b : ℚ) * d < 0 := by
+            by_contra
+            have : (b : ℚ) * d = 0 := by grind
+            simp [mul_eq_zero] at this
+            grind
+          use (a * d - b * c), -b * d
+          simp [hb, hd, coe_Int_eq, div_eq, inv_eq, mul_eq, sub_eq, neg_eq, add_eq, eq]
+          ring; simp; constructor
+          · have := mul_lt_mul_of_neg_right h hbd
+            rw [show (a : ℚ) / b * (b * d) = a * d by field,
+                show (c : ℚ) / d * (b * d) = b * c by field] at this
+            exact_mod_cast this
+          · exact_mod_cast hbd
+    · intro h
+      by_cases h : a // b = c // d
+      · have : (a : ℚ) / b = c / d := by
+          simp [hb, hd, eq] at h
+          apply mul_right_cancel₀ (show (b : ℚ) * d ≠ 0 by
+            by_contra
+            simp [mul_eq_zero] at this
+            grind
+          )
+          rw [show (a : ℚ) / b * (b * d) = a * d by field,
+              show (c : ℚ) / d * (b * d) = c * b by field]
+          exact_mod_cast h
+        simp [this]
+      · have h : c // d > a // b := by grind
+        have : (a : ℚ) / b < c / d := by
+          rw [gt_iff] at h
+          obtain ⟨x, y, xpos, ypos, h⟩ := h
+          simp [hb, hd, show y ≠ 0 by omega, coe_Int_eq, div_eq, inv_eq, mul_eq, sub_eq, neg_eq, add_eq, eq] at h
+          change (c * b - d * a) * y = x * (d * b) at h
+          by_cases hbd : d * b > 0
+          · have : d * a < c * b := by
+              have : x * (d * b) > 0 := by nlinarith
+              rw [← h] at this
+              nlinarith
+            suffices : (d : ℚ) * a < c * b
+            · have := div_lt_div_of_pos_right this (show (b : ℚ) * d > 0 by
+                rw [mul_comm] at hbd
+                exact_mod_cast hbd
+              )
+              rwa [show (d : ℚ) * a / (b * d) = a / b by field,
+                   show (c : ℚ) * b / (b * d) = c / d by field] at this
+            · exact_mod_cast this
+          · have hbd : d * b < 0 := by
+              by_contra
+              have : b * d = 0 := by grind
+              simp [mul_eq_zero] at this
+              grind
+            have : c * b < d * a := by
+              have : x * (d * b) < 0 := by nlinarith
+              rw [← h] at this
+              nlinarith
+            suffices : (c : ℚ) * b < d * a
+            · have := div_lt_div_of_neg_of_lt (show (b : ℚ) * d < 0 by
+                rw [mul_comm] at hbd
+                exact_mod_cast hbd
+              ) this
+              rwa [show (d : ℚ) * a / (b * d) = a / b by field,
+                   show (c : ℚ) * b / (b * d) = c / d by field] at this
+            · exact_mod_cast this
+        grind
+
+abbrev Rat.equivRat_ring : Rat ≃+* ℚ where
+  toEquiv := equivRat
+  map_add' x y := by
+    obtain ⟨a, b, hb, rfl⟩ := eq_diff x
+    obtain ⟨c, d, hd, rfl⟩ := eq_diff y
+    dsimp only [HAdd.hAdd, Add.add]
+    simp [hb, hd]
+    change (a * d + b * c : ℚ) / (b * d) = a / b + c / d
+    field_simp
+  map_mul' x y := by
+    obtain ⟨a, b, hb, rfl⟩ := eq_diff x
+    obtain ⟨c, d, hd, rfl⟩ := eq_diff y
+    dsimp only [HMul.hMul, Mul.mul]
+    simp [hb, hd]
+    change (a * c / (b * (d : ℚ))) = (a / b) * (c / d)
+    field_simp
+
+def Rat.equivRat_ring_symm : ℚ ≃+* Rat := Rat.equivRat_ring.symm
+
 end Section_4_2
