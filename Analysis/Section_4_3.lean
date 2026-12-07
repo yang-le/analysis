@@ -240,6 +240,105 @@ theorem pow_eq_zpow (x : ℚ) (n : ℕ) : x ^ (n : ℤ) = x ^ n := zpow_natCast 
 4. 我们有$`|x^n| = |x|^n`.
 -/
 theorem zpow_add (x : ℚ) (n m : ℤ) (hx : x ≠ 0) : x ^ n * x ^ m = x ^ (n + m) := by
-  sorry
+  have hmix (n m : ℕ) : x ^ n * x ^ (Int.negSucc m) = x ^ (n + Int.negSucc m) := by
+    by_cases h : n ≤ m
+    · obtain ⟨k, rfl⟩ := le_iff_exists_add.mp h
+      simp [show Int.negSucc (n + k) = -n - k - 1 by grind]
+      field_simp; ring;
+      rw [show x ^ ((-1 : ℤ) - n - k) = 1 / x ^ (1 + n + k) by rw [← zpow_neg]; grind,
+          show x ^ ((-1 : ℤ) - k) = 1 / x ^ (1 + k) by rw [← zpow_neg]; grind]
+      field
+    · have h : m ≤ n - 1 := by omega
+      obtain ⟨k, hk⟩ := le_iff_exists_add.mp h
+      simp [show Int.negSucc m = -m - 1 by grind]
+      field_simp; ring
+      rw [show x ^ ((-1 : ℤ) - m) = 1 / x ^ (1 + m) by rw [← zpow_neg]; grind,
+          show (-1 : ℤ) - m + n = k by grind, pow_eq_zpow]
+      field_simp; grind [pow_add]
+  cases n with
+  | ofNat n =>
+    cases m with
+    | ofNat m => simp [pow_add]; congr
+    | negSucc m => simp [← hmix]
+  | negSucc n =>
+    cases m with
+    | ofNat m => simp [add_comm _ (m : ℤ), ← hmix]; field_simp
+    | negSucc m =>
+      simp [show Int.negSucc n + Int.negSucc m = -n - m - 2 by grind,
+            show x ^ (-n - m - (2 : ℤ)) = 1 / x ^ (n + m + 2) by rw [← zpow_neg]; grind]
+      ring
+
+theorem zpow_mul (x : ℚ) (n m : ℤ) : (x ^ n) ^ m = x ^ (n * m) := by
+  cases n with
+  | ofNat n =>
+    cases m with
+    | ofNat m => simp [pow_mul]; congr
+    | negSucc m =>
+      simp [pow_mul, show n * Int.negSucc m = - n * (m + 1) by grind]; congr
+  | negSucc n =>
+    cases m with
+    | ofNat m =>
+      simp [show Int.negSucc n * m = -(n + 1) * m by grind, pow_mul,
+            show x ^ ((-1 + (-n : ℤ)) * m) = 1 / x ^ ((n + 1) * m) by rw [← zpow_neg]; grind]
+    | negSucc m =>
+      simp [pow_mul, show Int.negSucc n * Int.negSucc m = (n + 1) * (m + 1) by grind]
+      congr
+
+theorem mul_zpow (x y : ℚ) (n : ℤ) : (x * y) ^ n = x ^ n * y ^ n := by
+  cases n with
+  | ofNat n => simp [mul_pow]
+  | negSucc n => simp; field_simp; ring;
+
+theorem zpow_pos {x : ℚ} (n : ℤ) (hx : x > 0) : x ^ n > 0 := by
+  cases n with
+  | ofNat n => simp [pow_pos _ hx]
+  | negSucc n => simp [pow_pos _ (by omega)]
+
+theorem zpow_ge_zpow {x y : ℚ} {n : ℤ} (hxy : x ≥ y) (hy : y > 0) (hn : n > 0) : x ^ n ≥ y ^ n := by
+  cases n with
+  | ofNat n => simp [pow_ge_pow x y n hxy (by grind)]
+  | negSucc n => contradiction
+
+theorem zpow_ge_zpow_ofneg {x y : ℚ} {n : ℤ} (hxy : x ≥ y) (hy : y > 0) (hn : n < 0) : x ^ n ≤ y ^ n := by
+  cases n with
+  | ofNat n => contradiction
+  | negSucc n =>
+    have := pow_pos (n + 1) (show x > 0 by grind)
+    simp; field_simp; exact pow_ge_pow _ _ _ hxy (by grind)
+
+theorem zpow_inj {x y : ℚ} {n : ℤ} (hx : x > 0) (hy : y > 0) (hn : n ≠ 0) (hxy : x ^ n = y ^ n) : x = y := by
+  cases n with
+  | ofNat n =>
+    simp at hxy
+    by_contra
+    wlog h : x > y
+    · exact this hy hx _ hn hxy.symm (by grind) (by grind)
+    · have := pow_gt_pow _ _ n h (by grind) (by grind)
+      linarith
+  | negSucc n =>
+    simp at hxy
+    by_contra
+    wlog h : x > y
+    · exact this hy hx _ hn hxy.symm (by grind) (by grind)
+    · have := pow_gt_pow _ _ (n + 1) h (by grind) (by grind)
+      linarith
+
+theorem zpow_abs (x : ℚ) (n : ℤ) : |x| ^ n = |x ^ n| := by simp
+
+/--
+习题 4.3.5
+-/
+theorem two_pow_geq (N : ℕ) : 2 ^ N ≥ N := by
+  induction N with
+  | zero => simp
+  | succ n ih =>
+    by_cases hn : n = 0
+    · rw [hn]; simp
+    · change 2 ^ n * 2 ≥ n + 1
+      trans n * 2
+      · simp [ih]
+      · simp
+        rw [lt_iff_exists_add]
+        use n; omega
 
 end Section_4_3
