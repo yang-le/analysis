@@ -116,6 +116,10 @@ def Rat.pos_infinite_descent : Decidable (∃ a : ℕ → {x : ℚ // 0 < x}, �
   intro n
   simp; field_simp; linarith
 
+#check even_iff_exists_two_mul
+
+#check odd_iff_exists_bit1
+
 theorem Nat.even_or_odd'' (n : ℕ) : Even n ∨ Odd n := by
   have hn := Nat.div_add_mod n 2
   have hn' := Nat.mod_lt n (show 0 < 2 by simp)
@@ -135,6 +139,8 @@ theorem Nat.no_even_add_odd (n : ℕ) : ¬(Even n ∧ Odd n) := by
   have : 2 * (b1 - b2) = 1 := by grind
   have : 2 * (b1 - b2) ≠ 1 := by simp
   contradiction
+
+#check Nat.rec
 
 /--
 命题 4.4.4
