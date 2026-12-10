@@ -7,7 +7,7 @@ namespace Chapter5
 定义 5.1.1 序列
 
 设$`m`是一个整数。
-*有理数序列*$`(a_n)_{n = m}^\infty`是一个从集合$`\{n ∈ ℤ : n ≥ m\}`到$`ℚ`的函数，也就是一个映射，它对每一个大于或等于$`m`的整数a$`n`都指定了一个有理数$`a_n`。
+*有理数序列*$`(a_n)_{n = m}^\infty`是一个从集合$`\{n ∈ ℤ : n ≥ m\}`到$`ℚ`的函数，也就是一个映射，它对每一个大于或等于$`m`的整数$`n`都指定了一个有理数$`a_n`。
 更通俗地说，一个有理数序列$`(a_n)_{n = m}^\infty`就是一组有理数$`a_m, a_{m + 1}, a_{m + 2}, \cdots`
 -/
 @[ext]
@@ -315,5 +315,171 @@ theorem Sequence.ex_5_1_10_b : (0.1 : ℚ).Steady (sqrt_two.from 1) := by
 
 theorem Sequence.ex_5_1_10_c : (0.1 : ℚ).EventuallySteady sqrt_two :=
   ⟨1, by simp[sqrt_two], ex_5_1_10_b⟩
+
+/--
+命题 5.1.11
+
+定义为$`a_n := 1 / n`的序列$`a_1, a_2, a_3, \cdots`（即序列$`1, 1 / 2, 1 / 3, \cdots`）是柯西序列。
+-/
+theorem Sequence.IsCauchy.harmonic : (mk' 1 (fun n ↦ (1 : ℚ) / n)).IsCauchy := by
+  rw [IsCauchy.mk]
+  intro ε hε
+  obtain ⟨N, hN : N > 1 / ε⟩ := exists_nat_gt (1 / ε)
+  have hN' : N > 0 := by
+    observe : (1 / ε) > 0
+    have : (N : ℚ) > 0 := lt_trans this hN
+    norm_cast at this
+  refine ⟨N, by norm_cast, ?_⟩
+  intro j hj k hk
+  lift j to ℕ using (by linarith)
+  lift k to ℕ using (by linarith)
+  norm_cast at hj hk
+  simp [show j ≥ 1 by linarith, show k ≥ 1 by linarith]
+
+  have hdist : Section_4_3.dist ((1 : ℚ) / j) ((1 : ℚ) / k) ≤ (1 : ℚ) / N := by
+    rw [Section_4_3.dist_eq, abs_le']
+    have : 1 / j ≤ (1 : ℚ) / N := by gcongr
+    observe : (0 : ℚ) ≤ 1 / j
+    have : 1 / k ≤ (1 : ℚ) / N := by gcongr
+    observe : (0 : ℚ) ≤ 1 / k
+    grind
+  simp at *; apply hdist.trans
+  rw [inv_le_comm₀] <;> try positivity
+  order
+
+abbrev BoundedBy {n : ℕ} (a : Fin n → ℚ) (M : ℚ) : Prop := ∀ i, |a i| ≤ M
+
+/--
+定义 5.1.12 有界序列
+
+设$`M ≥ 0`是有理数，有限序列$`a_1, a_2, \cdots, a_n`以$`M`*为界*，当且仅当$`|a_i| ≤ M`对任意的$`1 ≤ i ≤ M`均成立。
+无限序列$`(a_n)_{n = 1}^\infty`以$`M`*为界*，当且仅当$`|a_i| ≤ M`对任意的$`1 ≤ i`均成立。
+一个序列是*有界的*，当且仅当存在一个有理数$`M ≥ 0`使得该序列以$`M`为界。
+-/
+lemma boundedBy_def {n : ℕ} (a : Fin n → ℚ) (M : ℚ) : BoundedBy a M ↔ ∀ i, |a i| ≤ M := by rfl
+
+abbrev Sequence.BoundedBy (a : Sequence) (M : ℚ) : Prop := ∀ n, |a n| ≤ M
+
+lemma Sequence.boundedBy_def (a : Sequence) (M : ℚ) : a.BoundedBy M ↔ ∀ n, |a n| ≤ M := by rfl
+
+abbrev Sequence.IsBounded (a : Sequence) : Prop := ∃ M ≥ 0, a.BoundedBy M
+
+lemma Sequence.isBounded_def (a : Sequence) : a.IsBounded ↔ ∃ M ≥ 0, a.BoundedBy M := by rfl
+
+/-- 例 5.1.13 -/
+example : BoundedBy ![1, -2, 3, -4] 4 := by intro i; fin_cases i <;> norm_num
+
+example : ¬((fun n : ℕ ↦ (-1) ^ n * (n + 1 : ℚ)) : Sequence).IsBounded := by
+  rw [Sequence.isBounded_def]
+  push Not; intro M hM
+  rw [Sequence.boundedBy_def]
+  push Not
+  obtain ⟨N, hN⟩ := exists_int_gt M
+  have h : M < N + 1 := by linarith
+  use N
+  cases N with
+  | ofNat N => simp; exact_mod_cast h
+  | negSucc N => simp at hN; linarith
+
+example : ((fun n : ℕ ↦ (-1 : ℚ) ^ n) : Sequence).IsBounded := by
+  refine ⟨1, by norm_num, ?_⟩; intro i; by_cases h : 0 ≤ i <;> simp [h]
+
+example : ¬((fun n : ℕ ↦ (-1 : ℚ) ^ n) : Sequence).IsCauchy := by
+  rw [Sequence.IsCauchy.coe]
+  by_contra h; specialize h (1 / 2 : ℚ) (by norm_num)
+  choose N h using h; specialize h N _ (N + 1) _ <;> try omega
+  by_cases h' : Even N
+  · simp [h'.neg_one_pow, (h'.add_one).neg_one_pow, Section_4_3.dist] at h
+    norm_num at h
+  observe h₁ : Odd N
+  observe h₂ : Even (N + 1)
+  simp [h₁.neg_one_pow, h₂.neg_one_pow, Section_4_3.dist] at h
+  norm_num at h
+
+/--
+引理 5.1.14 有限序列是有界的
+
+任意一个有限序列$`a_1, a_2, \cdots, a_n`都是有界的。
+-/
+lemma IsBounded.finite {n : ℕ} (a : Fin n → ℚ) : ∃ M ≥ 0, BoundedBy a M := by
+  induction' n with n hn
+  · use 0; simp
+  set a' : Fin n → ℚ := fun m ↦ a m.castSucc
+  choose M hpos hM using hn a'
+  have h1 : BoundedBy a' (M + |a (Fin.ofNat _ n)|) := fun m ↦ (hM m).trans (by simp)
+  have h2 : |a (Fin.ofNat _ n)| ≤ M + |a (Fin.ofNat _ n)| := by simp [hpos]
+  refine ⟨M + |a (Fin.ofNat _ n)|, by positivity, ?_⟩
+  intro m; obtain ⟨j, rfl⟩ | rfl := Fin.eq_castSucc_or_eq_last m
+  · grind
+  convert h2; simp
+
+/--
+引理 5.1.15 柯西序列是有界的
+
+任意一个柯西序列$`(a_n)_{n = 1}^\infty`是有界的。
+-/
+lemma Sequence.isBounded_of_isCauchy {a : Sequence} (h : a.IsCauchy) : a.IsBounded := by
+  obtain ⟨N, hN, h⟩ := h 1 (by decide)
+  rw [Rat.Steady] at h
+  obtain ⟨M, hM, h1⟩ := IsBounded.finite (n := (N - a.n₀).toNat) (fun n ↦ a (n + a.n₀))
+  have : (a.from N).BoundedBy (1 + |(a.from N) N|) := by
+    rw [boundedBy_def]
+    specialize h N (by simp [hN])
+    intro n
+    by_cases hn : N ≤ n
+    · simp [Rat.Close] at h
+      grind
+    · grind
+  use max M (1 + |(a.from N) N|)
+  simp_all [boundedBy_def]
+  intro n
+  by_cases hn : N ≤ n
+  · right
+    specialize this n
+    simpa [hn] using this
+  · left
+    simp [Chapter5.BoundedBy] at h1
+    by_cases h : n < a.n₀
+    · simpa [a.vanish _ h]
+    · specialize h1 ⟨(n - a.n₀).toNat, by grind⟩
+      grind
+
+/--
+习题 5.1.2
+-/
+theorem Sequence.isBounded_add {a b : ℕ → ℚ} (ha : (a : Sequence).IsBounded) (hb : (b : Sequence).IsBounded) :
+    (a + b : Sequence).IsBounded := by
+  obtain ⟨Ma, hMa, ha⟩ := ha
+  obtain ⟨Mb, hMb, hb⟩ := hb
+  refine ⟨Ma + Mb, by linarith, ?_⟩
+  rw [boundedBy_def] at *
+  intro n
+  by_cases h : 0 ≤ n
+  · simp_all; grind
+  · simp [h]; linarith
+
+theorem Sequence.isBounded_sub {a b : ℕ → ℚ} (ha : (a : Sequence).IsBounded) (hb : (b : Sequence).IsBounded) :
+    (a - b : Sequence).IsBounded := by
+  obtain ⟨Ma, hMa, ha⟩ := ha
+  obtain ⟨Mb, hMb, hb⟩ := hb
+  refine ⟨Ma + Mb, by linarith, ?_⟩
+  rw [boundedBy_def] at *
+  intro n
+  by_cases h : 0 ≤ n
+  · simp_all; grind
+  · simp [h]; linarith
+
+theorem Sequence.isBounded_mul {a b : ℕ → ℚ} (ha : (a : Sequence).IsBounded) (hb : (b : Sequence).IsBounded) :
+    (a * b : Sequence).IsBounded := by
+  obtain ⟨Ma, hMa, ha⟩ := ha
+  obtain ⟨Mb, hMb, hb⟩ := hb
+  refine ⟨Ma * Mb, by nlinarith, ?_⟩
+  rw [boundedBy_def] at *
+  intro n
+  specialize ha n
+  specialize hb n
+  by_cases h : 0 ≤ n
+  · simp_all; gcongr
+  · simp [h]; nlinarith
 
 end Chapter5
