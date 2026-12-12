@@ -77,6 +77,8 @@ example : ¬(0.01 : ℚ).Close (0.99 : ℚ) (1.01 : ℚ) := by rw [close_iff]; l
 
 example (ε : ℚ) (hε : ε > 0) : ε.Close 2 2 := by rw [close_iff]; grind
 
+theorem close_refl (x : ℚ) : (0 : ℚ).Close x x := by rw [close_iff]; simp
+
 /--
 命题 4.3.7
 
