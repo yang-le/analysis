@@ -300,10 +300,169 @@ noncomputable instance Real.instNeg : Neg Real where
 
 theorem Real.neg_ratCast (a : ℚ) : (-a : Real) = (-a : ℚ) := by
   simp [ratCast_def]
-  rw [show LIM (fun x ↦ -a) = LIM fun x ↦ (-1) * a by simp,
-      show LIM (fun x ↦ (-1) * a) = LIM ((fun x ↦ -1) * fun x ↦ a) by rfl,
+  rw [show LIM (fun _ ↦ -a) = LIM fun _ ↦ (-1) * a by simp,
+      show LIM (fun _ ↦ (-1) * a) = LIM ((fun _ ↦ -1) * fun _ ↦ a) by rfl,
       ← LIM_mul (Sequence.IsCauchy.const _) (Sequence.IsCauchy.const _),
-      show LIM (fun x ↦ -1) = (-1 : ℚ) by rw [← ratCast_def _]]
+      show LIM (fun _ ↦ -1) = (-1 : ℚ) by rw [← ratCast_def _]]
   rfl
+
+theorem Real.neg_LIM {a : ℕ → ℚ} (ha : (a : Sequence).IsCauchy) : -LIM a = LIM (-a) := by
+  change ((-1 : ℚ) : Real) * LIM a = LIM (-a)
+  rw [ratCast_def, LIM_mul (Sequence.IsCauchy.const _) ha, show -a = -1 * a by simp]
+  rfl
+
+theorem Sequence.IsCauchy.neg {a : ℕ → ℚ} (ha : (a : Sequence).IsCauchy) :
+    ((-a : ℕ → ℚ) : Sequence).IsCauchy := by
+  rw [show -a = -1 * a by simp]
+  exact IsCauchy.mul (IsCauchy.const (-1 : ℚ)) ha
+
+/--
+命题 5.3.11
+
+命题 4.1.6 中所有的代数定律不仅对于整数成立，对于实数也是成立的。
+-/
+noncomputable instance Real.addGroup_inst : AddGroup Real :=
+  AddGroup.ofLeftAxioms (by
+    intro a b c
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    obtain ⟨b, hb, rfl⟩ := eq_lim b
+    obtain ⟨c, hc, rfl⟩ := eq_lim c
+    rwa [LIM_add, LIM_add, LIM_add, LIM_add, add_assoc] <;>
+    apply Sequence.IsCauchy.add <;>
+    assumption
+  ) (by
+    intro a
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    rw [← LIM.zero, LIM_add (Sequence.IsCauchy.const _) ha]
+    congr; simp; rfl
+  ) (by
+    intro a
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    rw [neg_LIM ha, LIM_add (Sequence.IsCauchy.neg ha) ha]
+    simp; change LIM (fun _ ↦ (0 : ℚ)) = 0; simp
+  )
+
+theorem Real.sub_eq_add_neg (x y : Real) : x - y = x + (-y) := rfl
+
+theorem Sequence.IsCauchy.sub {a b : ℕ → ℚ} (ha : (a : Sequence).IsCauchy) (hb : (b : Sequence).IsCauchy) :
+    ((a - b : ℕ → ℚ) : Sequence).IsCauchy := by
+  rw [show a - b = a + (-b) by ring]
+  exact IsCauchy.add ha (IsCauchy.neg hb)
+
+theorem Real.LIM_sub {a b : ℕ → ℚ} (ha : (a : Sequence).IsCauchy) (hb : (b : Sequence).IsCauchy) :
+    LIM a - LIM b = LIM (a - b) := by
+  rw [show a - b = a + (-b) by ring]
+  rw [← LIM_add ha (Sequence.IsCauchy.neg hb), ← neg_LIM hb]
+  rfl
+
+theorem Real.ratCast_sub (a b : ℚ) : (a : Real) - (b : Real) = (a - b : ℚ) := by
+  simp [sub_eq_add_neg, ratCast_add, neg_ratCast]; ring
+
+noncomputable instance Real.instAddCommGroup : AddCommGroup Real where
+  add_comm a b := by
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    obtain ⟨b, hb, rfl⟩ := eq_lim b
+    rw [LIM_add ha hb, LIM_add hb ha, add_comm]
+
+noncomputable instance Real.instCommMonoid : CommMonoid Real where
+  mul_comm a b := by
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    obtain ⟨b, hb, rfl⟩ := eq_lim b
+    rw [LIM_mul ha hb, LIM_mul hb ha, mul_comm]
+  mul_assoc a b c := by
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    obtain ⟨b, hb, rfl⟩ := eq_lim b
+    obtain ⟨c, hc, rfl⟩ := eq_lim c
+    rwa [LIM_mul, LIM_mul, LIM_mul, LIM_mul, mul_assoc] <;>
+    apply Sequence.IsCauchy.mul <;>
+    assumption
+  one_mul a := by
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    rw [show 1 = LIM (fun _ ↦ (1 : ℚ)) by rw [← ratCast_def 1]; rfl, LIM_mul (Sequence.IsCauchy.const _) ha]
+    congr; ext; simp
+  mul_one a := by
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    rw [show 1 = LIM (fun _ ↦ (1 : ℚ)) by rw [← ratCast_def 1]; rfl, LIM_mul ha (Sequence.IsCauchy.const _)]
+    congr; ext; simp
+
+noncomputable instance Real.instCommRing : CommRing Real where
+  left_distrib a b c := by
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    obtain ⟨b, hb, rfl⟩ := eq_lim b
+    obtain ⟨c, hc, rfl⟩ := eq_lim c
+    rwa [LIM_mul, LIM_mul, LIM_add, LIM_add, LIM_mul, mul_add]
+    · exact Sequence.IsCauchy.add hb hc
+    all_goals apply Sequence.IsCauchy.mul <;>
+    assumption
+  right_distrib a b c := by
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    obtain ⟨b, hb, rfl⟩ := eq_lim b
+    obtain ⟨c, hc, rfl⟩ := eq_lim c
+    rwa [LIM_mul, LIM_mul, LIM_add, LIM_add, LIM_mul, add_mul]
+    · exact Sequence.IsCauchy.add ha hb
+    all_goals apply Sequence.IsCauchy.mul <;>
+    assumption
+  zero_mul a := by
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    rw [← LIM.zero, LIM_mul (Sequence.IsCauchy.const _) ha]
+    congr; ext; simp
+  mul_zero a := by
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    rw [← LIM.zero, LIM_mul ha (Sequence.IsCauchy.const _)]
+    congr; ext; simp
+  mul_assoc a b c := by
+    obtain ⟨a, ha, rfl⟩ := eq_lim a
+    obtain ⟨b, hb, rfl⟩ := eq_lim b
+    obtain ⟨c, hc, rfl⟩ := eq_lim c
+    rwa [LIM_mul, LIM_mul, LIM_mul, LIM_mul, mul_assoc] <;>
+    apply Sequence.IsCauchy.mul <;>
+    assumption
+  natCast_succ n := by
+    change (((n + 1 : ℕ) : ℚ) : Real) = ((n : ℚ) : Real) + 1
+    rw [ratCast_def, ratCast_def, show 1 = LIM (fun _ ↦ (1 : ℚ)) by rw [← ratCast_def 1]; rfl,
+        LIM_add (Sequence.IsCauchy.const _) (Sequence.IsCauchy.const _)]
+    congr; ext; simp
+  intCast_negSucc n := by
+    change ((Int.negSucc n : ℚ) : Real) = ((-1 : ℚ) : Real) * (((n + 1 : ℕ) : ℚ) : Real)
+    rw [ratCast_def, ratCast_def, ratCast_def,
+        LIM_mul (Sequence.IsCauchy.const _) (Sequence.IsCauchy.const _)]
+    congr; ext; simp
+
+abbrev Real.ratCast_hom : ℚ →+* Real where
+  toFun := RatCast.ratCast
+  map_zero' := by change (0 : Real) = 0; rfl
+  map_one' := by change (1 : Real) = 1; rfl
+  map_add' x y := by simp [ratCast_add]
+  map_mul' x y := by simp [ratCast_mul]
+
+/--
+定义 5.3.12 远离$`0`的序列
+
+称有理数序列$`(a_n)_{n = 1}^\infty`是*远离$`0`*的，当且仅当存在一个有理数$`c > 0`使得$`|a_n| ≥ c`对一切$`n ≥ 1`均成立。
+-/
+abbrev BoundedAwayZero (a : ℕ → ℚ) : Prop :=
+  ∃ (c : ℚ), c > 0 ∧ ∀ n, |a n| ≥ c
+
+theorem bounded_away_zero_def (a : ℕ → ℚ) : BoundedAwayZero a ↔
+  ∃ (c : ℚ), c > 0 ∧ ∀ n, |a n| ≥ c := by rfl
+
+/-- 例 5.3.13 -/
+example : BoundedAwayZero (fun n ↦ (-1) ^ n) := by use 1; simp
+
+example : ¬BoundedAwayZero (fun n ↦ 10 ^ (-(n : ℤ) - 1)) := by
+  by_contra ⟨c, hc, h⟩
+  specialize h (1 / c).ceil.toNat
+  simp [max, show ¬c⁻¹.ceil ≤ 0 by simp [Rat.lt_ceil_iff, hc]] at h
+  rw [show (10 : ℚ) ^ (-c⁻¹.ceil - 1) = (10 ^ ((1 / c).ceil + 1))⁻¹ by field_simp; simp [← Rat.zpow_add],
+      ← inv_le_inv₀ (by nlinarith) hc] at h
+  have : ∀ k : ℤ, (10 : ℚ) ^ k ≥ k := by
+    intro k
+    cases k with
+    | ofNat k =>
+      simp; trans 2 ^ k
+      · norm_cast; exact Section_4_3.two_pow_geq k
+      · gcongr; decide
+    | negSucc k => trans 0 <;> simp; linarith
+  grind [Rat.le_ceil]
 
 end Chapter5

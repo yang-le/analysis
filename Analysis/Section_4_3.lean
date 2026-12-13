@@ -335,12 +335,7 @@ theorem two_pow_geq (N : ℕ) : 2 ^ N ≥ N := by
   | zero => simp
   | succ n ih =>
     by_cases hn : n = 0
-    · rw [hn]; simp
-    · change 2 ^ n * 2 ≥ n + 1
-      trans n * 2
-      · simp [ih]
-      · simp
-        rw [lt_iff_exists_add]
-        use n; omega
+    · simp [hn]
+    · omega
 
 end Section_4_3
