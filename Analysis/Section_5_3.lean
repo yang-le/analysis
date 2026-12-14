@@ -465,4 +465,232 @@ example : ¬BoundedAwayZero (fun n ↦ 10 ^ (-(n : ℤ) - 1)) := by
     | negSucc k => trans 0 <;> simp; linarith
   grind [Rat.le_ceil]
 
+example : ¬BoundedAwayZero (fun n ↦ 1 - 10^(-(n : ℤ))) := by
+  by_contra ⟨c, hc, h⟩
+  specialize h 0
+  simp at h
+  linarith
+
+example : BoundedAwayZero (fun n ↦ 10 ^ (n + 1)) := by
+  use 1, by norm_num
+  intro n; dsimp
+  rw [abs_of_nonneg (by positivity), show (1 : ℚ) = 10 ^ 0 by norm_num]
+  gcongr <;> grind
+
+example : ¬((fun (n : ℕ) ↦ (10 : ℚ) ^ (n + 1)) : Sequence).IsBounded := by
+  by_contra ⟨M, hM, h⟩
+  rw [Sequence.boundedBy_def] at h
+  specialize h M.ceil
+  have : 0 ≤ M.ceil := by exact_mod_cast calc
+    _ ≤ M := hM
+    _ ≤ _ := Rat.le_ceil
+  simp [this] at h
+  have : (M.ceil.toNat : ℚ) = M.ceil := by exact_mod_cast (Int.toNat_of_nonneg this)
+  have : (10 : ℚ) ^ (M.ceil.toNat + 1) ≥ M.ceil.toNat + 1 := by
+    trans 2 ^ (M.ceil.toNat + 1)
+    · gcongr; decide
+    · norm_cast; exact Section_4_3.two_pow_geq _
+  grind [Rat.le_ceil]
+
+/--
+引理 5.3.14
+
+设$`x`是一个不为零的实数，那么存在某个远离$`0`的柯西序列$`(a_n)_{n = 1}^\infty`使得$`x = LIM_{n → \infty}a_n`.
+-/
+theorem Real.boundedAwayZero_of_nonzero {x : Real} (hx : x ≠ 0) :
+    ∃ a : ℕ → ℚ, (a : Sequence).IsCauchy ∧ BoundedAwayZero a ∧ x = LIM a := by
+  obtain ⟨b, hb, rfl⟩ := eq_lim x
+  simp only [← LIM.zero, ne_eq] at hx
+  rw [LIM_eq_LIM hb (by convert Sequence.IsCauchy.const 0), Sequence.equiv_iff] at hx
+  simp at hx
+  choose ε hε hx using hx
+  choose N hb' using (Sequence.IsCauchy.coe _).mp hb _ (half_pos hε)
+  choose n₀ hn₀ hx using hx N
+  have how : ∀ j ≥ N, |b j| ≥ ε / 2 := by
+    intro j hj
+    have := (abs_sub_abs_le_abs_sub _ _).trans (hb' n₀ hn₀ j hj)
+    linarith
+  set a : ℕ → ℚ := fun n ↦ if n < n₀ then ε / 2 else b n
+  have not_hard : Sequence.Equiv a b := by
+    rw [Sequence.equiv_iff]
+    intro ε' hε'; use n₀; intro n hn
+    simp [a, show ¬n < n₀ by simp [hn]]
+    order
+  have ha := (Sequence.isCauchy_of_equiv not_hard).mpr hb
+  refine ⟨a, ha, ?_, by rw [(LIM_eq_LIM ha hb).mpr not_hard]⟩
+  rw [bounded_away_zero_def]
+  use ε / 2, half_pos hε
+  intro n; by_cases hn : n < n₀ <;> simp [a, hn, le_abs_self _]
+  grind
+
+theorem Real.lim_of_boundedAwayZero {a : ℕ → ℚ} (ha : BoundedAwayZero a) (ha_cauchy : (a : Sequence).IsCauchy) :
+    LIM a ≠ 0 := by
+  rw [← LIM.zero, ne_eq, LIM_eq_LIM ha_cauchy (Sequence.IsCauchy.const 0), Sequence.equiv_iff]
+  choose c hc ha using (bounded_away_zero_def _).mp ha
+  push Not; use c / 2, half_pos hc; intro N; use N; grind
+
+theorem Real.nonzero_of_boundedAwayZero {a : ℕ → ℚ} (ha : BoundedAwayZero a) (n : ℕ) : a n ≠ 0 := by
+  choose c hc ha using ha; specialize ha n; contrapose! ha; simp [ha, hc]
+
+/--
+引理 5.3.15
+
+假设$`(a_n)_{n = 1}^\infty`是一个远离$`0`的柯西序列，那么序列$`(a_n^{-1})_{n = 1}^\infty`也是一个柯西序列。
+-/
+theorem Real.inv_isCauchy_of_boundedAwayZero {a : ℕ → ℚ} (ha : BoundedAwayZero a) (ha_cauchy : (a : Sequence).IsCauchy) :
+    ((a⁻¹ : ℕ → ℚ) : Sequence).IsCauchy := by
+  have ha' (n : ℕ) : a n ≠ 0 := nonzero_of_boundedAwayZero ha n
+  rw [bounded_away_zero_def] at ha; choose c hc ha using ha
+  simp_rw [Sequence.IsCauchy.coe, Section_4_3.dist_eq] at ha_cauchy ⊢
+  intro ε hε; specialize ha_cauchy (c ^ 2 * ε) (by positivity)
+  choose N ha_cauchy using ha_cauchy; use N;
+  intro n hn m hm; specialize ha_cauchy n hn m hm
+  calc
+    _ = |(a m - a n) / (a m * a n)| := by
+        congr; simp only [Pi.inv_apply]; field_simp [ha' m, ha' n]
+    _ ≤ |a m - a n| / c ^ 2 := by rw [abs_div, abs_mul, sq]; gcongr <;> solve_by_elim
+    _ = |a n - a m| / c ^ 2 := by rw [abs_sub_comm]
+    _ ≤ (c ^ 2 * ε) / c ^ 2 := by gcongr
+    _ = ε := by field_simp [hc]
+
+/--
+引理 5.3.17 倒数运算是定义明确的
+
+设$`(a_n)_{n = 1}^\infty`和$`(b_n)_{n = 1}^\infty`是两个远离$`0`的柯西序列，并且满足$`LIM_{n → \infty}a_n = LIM_{n → \infty}b_n`（即两个序列是等价的），那么
+$`LIM_{n → \infty}a_n^{-1} = LIM_{n → \infty}b_n^{-1}`.
+-/
+theorem Real.inv_of_equiv {a b : ℕ → ℚ} (ha : BoundedAwayZero a) (ha_cauchy : (a : Sequence).IsCauchy)
+  (hb : BoundedAwayZero b) (hb_cauchy : (b : Sequence).IsCauchy) (hlim : LIM a = LIM b) :
+    LIM a⁻¹ = LIM b⁻¹ := by
+  set P := LIM a⁻¹ * LIM a * LIM b⁻¹
+  have hainv_cauchy := Real.inv_isCauchy_of_boundedAwayZero ha ha_cauchy
+  have hbinv_cauchy := Real.inv_isCauchy_of_boundedAwayZero hb hb_cauchy
+  have haainv_cauchy := hainv_cauchy.mul ha_cauchy
+  have habinv_cauchy := hainv_cauchy.mul hb_cauchy
+  have claim1 : P = LIM b⁻¹ := by
+    simp only [P, LIM_mul hainv_cauchy ha_cauchy, LIM_mul haainv_cauchy hbinv_cauchy]
+    rcongr n; simp [nonzero_of_boundedAwayZero ha n]
+  have claim2 : P = LIM a⁻¹ := by
+    simp only [P, hlim, LIM_mul hainv_cauchy hb_cauchy, LIM_mul habinv_cauchy hbinv_cauchy]
+    rcongr n; simp [nonzero_of_boundedAwayZero hb n]
+  grind
+
+open Classical in
+/--
+定义 5.3.16 实数的倒数
+
+设$`x`是一个不为零的实数，设$`(a_n)_{n = 1}^\infty`是一个远离$`0`的柯西序列并且使得$`x = LIM_{n → \infty}a_n`（由引理 5.3.14 可知，这样的序列存在）。
+那么我们定义倒数$`x^{-1}`为$`x⁻¹ := LIM_{n → \infty}a_n^{-1}`（根据引理 5.3.15 可知，$`x^{-1}`是一个实数）。
+-/
+noncomputable instance Real.instInv : Inv Real where
+  inv x := if h : x ≠ 0 then LIM (boundedAwayZero_of_nonzero h).choose⁻¹ else 0
+
+theorem Real.inv_def {a : ℕ → ℚ} (h : BoundedAwayZero a) (hc : (a : Sequence).IsCauchy) :
+    (LIM a)⁻¹ = LIM a⁻¹ := by
+  observe hx : LIM a ≠ 0
+  set x := LIM a
+  have ⟨h1, h2, h3⟩ := (boundedAwayZero_of_nonzero hx).choose_spec
+  simp [Inv.inv, hx]
+  exact inv_of_equiv h2 h1 h hc h3.symm
+
+@[simp]
+theorem Real.inv_zero : (0 : Real)⁻¹ = 0 := by simp [Inv.inv]
+
+theorem Real.self_mul_inv {x : Real} (hx : x ≠ 0) : x * x⁻¹ = 1 := by
+  obtain ⟨a, hc, hb, rfl⟩ := boundedAwayZero_of_nonzero hx
+  rw [inv_def hb hc, LIM_mul hc (inv_isCauchy_of_boundedAwayZero hb hc),
+      show 1 = LIM (fun _ ↦ (1 : ℚ)) by rw [← ratCast_def 1]; rfl]
+  congr; ext; simp; grind
+
+theorem Real.inv_mul_self {x : Real} (hx : x ≠ 0) : x⁻¹ * x = 1 := by
+  rw [mul_comm]; exact self_mul_inv hx
+
+lemma BoundedAwayZero.const {q : ℚ} (hq : q ≠ 0) : BoundedAwayZero fun _ ↦ q := by
+  use |q|; simp [hq]
+
+theorem Real.inv_ratCast (q : ℚ) : (q : Real)⁻¹ = (q⁻¹ : ℚ) := by
+  by_cases h : q = 0
+  · rw [h, ← show (0 : Real) = (0 : ℚ) by norm_cast]; norm_num; norm_cast
+  simp_rw [ratCast_def, inv_def (BoundedAwayZero.const h) (by apply Sequence.IsCauchy.const)]; congr
+
+noncomputable instance Real.instDivInvMonoid : DivInvMonoid Real where
+
+theorem Real.div_eq (x y : Real) : x / y = x * y⁻¹ := rfl
+
+noncomputable instance Real.instField : Field Real where
+  exists_pair_ne := by
+    use 0, 1
+    rw [← LIM.zero, show 1 = LIM (fun _ ↦ (1 : ℚ)) by rw [← ratCast_def 1]; rfl]
+    by_contra
+    rw [LIM_eq_LIM (Sequence.IsCauchy.const _) (Sequence.IsCauchy.const _), Sequence.equiv_iff] at this
+    specialize this 0.5 (by linarith)
+    obtain ⟨N, hN⟩ := this
+    specialize hN N (by simp)
+    grind
+  mul_inv_cancel := @self_mul_inv
+  inv_zero := inv_zero
+  ratCast_def q := by
+    rw [div_eq, ratCast_def]
+    have : q.den ≠ (0 : Real) := by
+      rw [← LIM.zero, show q.den = LIM (fun _ ↦ (q.den : ℚ)) by rw [← ratCast_def]; rfl, ne_eq,
+          LIM_eq_LIM (Sequence.IsCauchy.const _) (Sequence.IsCauchy.const _), Sequence.equiv_iff]
+      push Not; use (q.den / (2 : ℚ)), (by simp [Rat.den_pos])
+      intro n; use n, (by simp); simp [Rat.den_pos]
+    simp [Inv.inv, this, show q.num = LIM (fun _ ↦ (q.num : ℚ)) by rw [← ratCast_def]; rfl]
+    generalize_proofs h
+    obtain ⟨hc, hb, h1⟩ := h.choose_spec
+    have : LIM (fun i ↦  (h.choose i).inv) = LIM fun i ↦ (q.den : ℚ)⁻¹ := by
+      rw [show (fun i ↦ (h.choose i).inv) = h.choose⁻¹ by ext; simp only [Pi.inv_apply]; rfl, ← inv_def hb hc, ← h1,
+          show (q.den: Real)⁻¹ = LIM (fun _ ↦ (q.den: ℚ)⁻¹) by rw [← ratCast_def]; exact inv_ratCast _]
+    rw [this, LIM_mul (Sequence.IsCauchy.const _) (Sequence.IsCauchy.const _)]
+    congr; ext; simp; field_simp; simp
+  qsmul := _
+  nnqsmul := _
+
+theorem Real.mul_right_cancel₀ {x y z : Real} (hz : z ≠ 0) (h : x * z = y * z) : x = y := calc
+  _ = x * z * z⁻¹ := by field_simp
+  _ = y * z * z⁻¹ := by rw [h]
+  _ = y := by field_simp
+
+theorem Real.mul_right_nocancel : ¬∀ (x y z : Real), (hz : z = 0) → (x * z = y * z) → x = y := by
+  push Not; use 1, 0, 0; simp
+
+/--
+习题 5.3.4
+-/
+theorem Real.IsBounded.equiv {a b : ℕ → ℚ} (ha : (a : Sequence).IsBounded) (hab : Sequence.Equiv a b) :
+    (b : Sequence).IsBounded := by
+  rw [Sequence.equiv_def] at hab
+  exact (Sequence.isBounded_of_eventuallyClose (hab 1 (by simp))).mp ha
+
+theorem Sequence.IsCauchy.harmonic' : ((fun n ↦ 1 / ((n : ℚ) + 1) : ℕ → ℚ) : Sequence).IsCauchy := by
+  rw [coe]; intro ε hε; choose N h1 h2 using (mk _).mp harmonic ε hε
+  use N.toNat; intro j _ k _; specialize h2 (j + 1) _ (k + 1) _ <;> try omega
+  simp_all
+
+/--
+习题 5.3.5
+-/
+theorem Real.LIM.harmonic : LIM (fun n ↦ 1 / ((n : ℚ) + 1)) = 0 := by
+  rw [← zero, LIM_eq_LIM Sequence.IsCauchy.harmonic' (Sequence.IsCauchy.const _), Sequence.equiv_iff]
+  intro ε hε
+  use ε⁻¹.ceil.toNat
+  intro n hn
+  simp [abs_of_pos (show n + (1 : ℚ) > 0 by grind)]; field_simp
+  have : ε⁻¹.ceil.toNat = ε⁻¹.ceil := by
+    have : (0 : ℚ) ≤ ε⁻¹.ceil := calc
+      _ ≤ ε⁻¹ := by simp [le_of_lt hε]
+      _ ≤ ε⁻¹.ceil := Rat.le_ceil
+    simp; exact_mod_cast this
+  have : n ≥ ε⁻¹ := calc
+    n ≥ (ε⁻¹.ceil.toNat : ℚ) := by exact_mod_cast hn
+    _ = ε⁻¹.ceil := by exact_mod_cast this
+    _ ≥ ε⁻¹ := Rat.le_ceil
+  change (n + 1) * ε ≥ 1
+  calc
+    _ = n * ε + ε := by field_simp
+    _ ≥ ε⁻¹ * ε + ε := by gcongr
+    _ = 1 + ε := by field_simp
+    _ ≥ _ := by simp [le_of_lt hε]
+
 end Chapter5
