@@ -128,11 +128,11 @@ theorem Real.not_pos_neg (x : Real) : ¬(x.IsPos ∧ x.IsNeg) := by
 theorem Real.neg_iff_pos_of_neg (x : Real) : x.IsNeg ↔ (-x).IsPos := by
   constructor
   · intro ⟨a, ⟨ε, hε, h⟩, hc, hx⟩; use -a
-    refine ⟨?_, Sequence.IsCauchy.neg hc, by rw [hx]; exact neg_LIM hc⟩
+    refine ⟨?_, hc.neg, by rw [hx]; exact neg_LIM hc⟩
     use ε, hε; intro n; specialize h n
     simp; grind
   · intro ⟨a, ⟨ε, hε, h⟩, hc, hx⟩; use -a
-    refine ⟨?_, Sequence.IsCauchy.neg hc, by simp [← neg_LIM hc, ← hx]⟩
+    refine ⟨?_, hc.neg, by simp [← neg_LIM hc, ← hx]⟩
     use ε, hε; intro n; specialize h n
     simp; grind
 
@@ -140,7 +140,7 @@ theorem Real.pos_add {x y : Real} (hx : x.IsPos) (hy : y.IsPos) : (x + y).IsPos 
   obtain ⟨a, ⟨ε1, _, _⟩, hc1, rfl⟩ := hx
   obtain ⟨b, ⟨ε2, _, _⟩, hc2, rfl⟩ := hy
   use a + b
-  refine ⟨?_, Sequence.IsCauchy.add hc1 hc2, LIM_add hc1 hc2⟩
+  refine ⟨?_, hc1.add hc2, LIM_add hc1 hc2⟩
   use ε1 + ε2, (by positivity)
   simp; grind
 
@@ -148,7 +148,7 @@ theorem Real.pos_mul {x y : Real} (hx : x.IsPos) (hy : y.IsPos) : (x * y).IsPos 
   obtain ⟨a, ⟨ε1, _, _⟩, hc1, rfl⟩ := hx
   obtain ⟨b, ⟨ε2, _, _⟩, hc2, rfl⟩ := hy
   use a * b
-  refine ⟨?_, Sequence.IsCauchy.mul hc1 hc2, LIM_mul hc1 hc2⟩
+  refine ⟨?_, hc1.mul hc2, LIM_mul hc1 hc2⟩
   use ε1 * ε2, (by positivity)
   simp; intro; gcongr <;> grind
 
@@ -410,7 +410,7 @@ theorem Real.LIM_of_nonneg {a : ℕ → ℚ} (ha : ∀ n, a n ≥ 0) (hcauchy : 
 -/
 theorem Real.LIM_mono {a b : ℕ → ℚ} (ha : (a : Sequence).IsCauchy) (hb : (b : Sequence).IsCauchy)
     (hmono : ∀ n, a n ≤ b n) : LIM a ≤ LIM b := by
-  have := LIM_of_nonneg (a := b - a) (by intro n; simp [hmono n]) (Sequence.IsCauchy.sub hb ha)
+  have := LIM_of_nonneg (a := b - a) (by intro n; simp [hmono n]) (hb.sub ha)
   rw [← Real.LIM_sub hb ha] at this; linarith
 
 /--
@@ -424,8 +424,8 @@ theorem Real.LIM_mono_fail :
   use (fun n ↦ 1 + 1 / ((n : ℚ) + 1))
   use (fun n ↦ 1 - 1 / ((n : ℚ) + 1))
   split_ands
-  · exact Sequence.IsCauchy.add (Sequence.IsCauchy.const _) Sequence.IsCauchy.harmonic'
-  · exact Sequence.IsCauchy.sub (Sequence.IsCauchy.const _) Sequence.IsCauchy.harmonic'
+  · exact (Sequence.IsCauchy.const _).add Sequence.IsCauchy.harmonic'
+  · exact (Sequence.IsCauchy.const _).sub Sequence.IsCauchy.harmonic'
   · intro n; simp; field_simp; linarith
   · change ¬LIM ((fun n : ℕ ↦ (1 : ℚ)) + fun n : ℕ ↦ 1 / ((n : ℚ) + 1)) > LIM ((fun n : ℕ ↦ (1 : ℚ)) - fun n : ℕ ↦ 1 / ((n : ℚ) + 1))
     rw [← LIM_add (Sequence.IsCauchy.const _) Sequence.IsCauchy.harmonic',

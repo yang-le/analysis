@@ -314,7 +314,7 @@ theorem Real.neg_LIM {a : ℕ → ℚ} (ha : (a : Sequence).IsCauchy) : -LIM a =
 theorem Sequence.IsCauchy.neg {a : ℕ → ℚ} (ha : (a : Sequence).IsCauchy) :
     ((-a : ℕ → ℚ) : Sequence).IsCauchy := by
   rw [show -a = -1 * a by simp]
-  exact IsCauchy.mul (IsCauchy.const (-1 : ℚ)) ha
+  exact (IsCauchy.const (-1 : ℚ)).mul ha
 
 /--
 命题 5.3.11
@@ -338,7 +338,7 @@ noncomputable instance Real.addGroup_inst : AddGroup Real :=
   ) (by
     intro a
     obtain ⟨a, ha, rfl⟩ := eq_lim a
-    rw [neg_LIM ha, LIM_add (Sequence.IsCauchy.neg ha) ha]
+    rw [neg_LIM ha, LIM_add ha.neg ha]
     simp; change LIM (fun _ ↦ (0 : ℚ)) = 0; simp
   )
 
@@ -347,12 +347,12 @@ theorem Real.sub_eq_add_neg (x y : Real) : x - y = x + (-y) := rfl
 theorem Sequence.IsCauchy.sub {a b : ℕ → ℚ} (ha : (a : Sequence).IsCauchy) (hb : (b : Sequence).IsCauchy) :
     ((a - b : ℕ → ℚ) : Sequence).IsCauchy := by
   rw [show a - b = a + (-b) by ring]
-  exact IsCauchy.add ha (IsCauchy.neg hb)
+  exact ha.add hb.neg
 
 theorem Real.LIM_sub {a b : ℕ → ℚ} (ha : (a : Sequence).IsCauchy) (hb : (b : Sequence).IsCauchy) :
     LIM a - LIM b = LIM (a - b) := by
   rw [show a - b = a + (-b) by ring]
-  rw [← LIM_add ha (Sequence.IsCauchy.neg hb), ← neg_LIM hb]
+  rw [← LIM_add ha hb.neg, ← neg_LIM hb]
   rfl
 
 theorem Real.ratCast_sub (a b : ℚ) : (a : Real) - (b : Real) = (a - b : ℚ) := by
@@ -391,7 +391,7 @@ noncomputable instance Real.instCommRing : CommRing Real where
     obtain ⟨b, hb, rfl⟩ := eq_lim b
     obtain ⟨c, hc, rfl⟩ := eq_lim c
     rwa [LIM_mul, LIM_mul, LIM_add, LIM_add, LIM_mul, mul_add]
-    · exact Sequence.IsCauchy.add hb hc
+    · exact hb.add hc
     all_goals apply Sequence.IsCauchy.mul <;>
     assumption
   right_distrib a b c := by
@@ -399,7 +399,7 @@ noncomputable instance Real.instCommRing : CommRing Real where
     obtain ⟨b, hb, rfl⟩ := eq_lim b
     obtain ⟨c, hc, rfl⟩ := eq_lim c
     rwa [LIM_mul, LIM_mul, LIM_add, LIM_add, LIM_mul, add_mul]
-    · exact Sequence.IsCauchy.add ha hb
+    · exact ha.add hb
     all_goals apply Sequence.IsCauchy.mul <;>
     assumption
   zero_mul a := by
