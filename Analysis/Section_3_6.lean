@@ -1592,12 +1592,12 @@ theorem SetTheory.Set.Permutations_ih (n : ℕ) :
         generalize_proofs _ _ _ _ h5 h6 h7
         congr
         let p' : Permutations n := ⟨fun x ↦ Fin.predAbove i (h5.choose (Fin.castSucc x)) (h6 x), h7⟩
-        have : p' = p := by
+        have : p = p' := by
           have := (coe_of_fun_inj _ _).mp h5.choose_spec
           simp only [Permutations_toFun] at this
           rw [← Permutations_inj]
           simp [p', Permutations_toFun, pow_fun_equiv, this]
-        grind
+        simp [this, p']
     }
     use equiv, equiv.injective, equiv.surjective
 
