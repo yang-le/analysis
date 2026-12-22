@@ -311,7 +311,7 @@ open Classical in
 定义 5.5.10 上确界
 
 设$`E`是实数集的一个子集，如果$`E`是非空的并且存在上界，那么我们定义$`sup(E)`为$`E`的最小上界（根据定理 5.5.9 可知，该定义是明确的）。
-我们引入两个额外的符号$`+\intfy`和$`-\infty`. 如果$`E`是非空的并且没有上界，那么我们令$`sup(E) := +\infty`；如果$`E`是空集，我们令$`sup(E) := -\infty`.
+我们引入两个额外的符号$`+\infty`和$`-\infty`. 如果$`E`是非空的并且没有上界，那么我们令$`sup(E) := +\infty`；如果$`E`是空集，我们令$`sup(E) := -\infty`.
 称$`sup(E)`是$`E`的*上确界*，也记作$`sup E`.
 -/
 noncomputable abbrev ExtendedReal.sup (E : Set Real) : ExtendedReal :=
@@ -462,9 +462,9 @@ theorem Real.irrat_between {x y : Real} (hxy : x < y) : ∃ z, x < z ∧ z < y �
       field_simp at hq'
       rw [mul_comm, add_comm] at hq'
       simp [← eq_sub_of_add_eq hq', hz]
-    have := by exact_mod_cast this
+    have : ∃ x : ℚ, x ^ 2 = 2 := ⟨_, by exact_mod_cast this⟩
     have := Rat.not_exists_sqrt_two
-    grind
+    contradiction
 
 noncomputable instance Real.inst_SupSet : SupSet Real where
   sSup E := ((ExtendedReal.sup E) : Real)
