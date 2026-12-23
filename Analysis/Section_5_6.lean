@@ -7,7 +7,7 @@ namespace Chapter5
 定义 5.6.1 实数的自然数次幂
 
 设$`x`是一个实数，为了把$`x`升到$`0`次幂，我们定义$`x^0 := 1`.
-现在递归地假设对于某个自然数$`n`已经定义了$`x^n`，那么我们定义$`x^{n + 1} := x^n * x`.
+现在递归地假设对于某个自然数$`n`已经定义了$`x^n`，那么我们定义$`x^{n + 1} := x^n × x`.
 -/
 lemma Real.pow_zero (x : Real) : x ^ 0 = 1 := rfl
 
@@ -445,7 +445,7 @@ theorem Rat.eq_quot (q : ℚ) : ∃ a : ℤ, ∃ b : ℕ, b > 0 ∧ q = a / b :=
 /--
 引理 5.6.8
 
-设$`a, a'`是整数，$`b, b'`是正整数，并且满足$`a / b = a' / b'`. 设$`x`是一个正实数，那么$`(x^{1 / b'})^a' = (x^{1 / b})^a`.
+设$`a, a'`是整数，$`b, b'`是正整数，并且满足$`a / b = a' / b'`. 设$`x`是一个正实数，那么$`(x^{1 / b'})^{a'} = (x^{1 / b})^a`.
 -/
 theorem Real.pow_root_eq_pow_root {a a' : ℤ} {b b' : ℕ} (hb : b > 0) (hb' : b' > 0) (hq : (a / b : ℚ) = (a' / b' : ℚ))
     {x : Real} (hx : x > 0) : (x.root b') ^ (a') = (x.root b) ^ (a) := by
@@ -572,5 +572,189 @@ theorem Real.ratPow_mono {x y : Real} (hx : x > 0) (hy : y > 0) {q : ℚ} (h : q
     obtain hxy | hxy := le_of_lt_or_eq hxy
     · exact le_of_lt ((root_mono (le_of_lt hy) (le_of_lt hx) (by linarith)).mp hxy)
     · rw [hxy]
+
+theorem Real.ratPow_mono_of_gt_one {x : Real} (hx : x > 1) {q r : ℚ} : x ^ q > x ^ r ↔ q > r := by
+  constructor
+  · intro h
+    have : x ^ r > 0 := ratPow_pos (by linarith) r
+    have : x ^ q * (1 / x ^ r) > 1 := by
+      field_simp; assumption
+    rw [← ratPow_neg (by linarith), ← ratPow_add (by linarith)] at this
+    ring_nf at this
+    change r < q
+    rw [Rat.lt_iff_sub_pos]
+    obtain ⟨a, b, hb, hqr⟩ := Rat.eq_quot (q - r)
+    rw [hqr] at this ⊢
+    rw [ratPow_def (by linarith) a hb] at this
+    cases a with
+    | ofNat a => by_contra; simp_all
+    | negSucc a =>
+      contrapose! this
+      simp_all; field_simp
+      nth_rw 2 [show (1 : Real) = 1 / 1 by simp]; gcongr
+      rw [show (1 : Real) = 1 ^ (a + 1) by simp]; gcongr
+      by_contra!
+      have := (root_mono (x := x) (y := 1) (by linarith) (by simp) (n := b) (by omega)).mp hx
+      rw [show (1 : Real) = 1 ^ b by simp, root_of_pow (by simp) (by omega)] at this
+      linarith
+  · intro h
+    contrapose! h
+    have : x ^ q > 0 := ratPow_pos (by linarith) q
+    have : x ^ r * (1 / x ^ q) ≥ 1 := by
+      field_simp; assumption
+    rw [← ratPow_neg (by linarith), ← ratPow_add (by linarith)] at this
+    ring_nf at this
+    rw [Rat.le_iff_sub_nonneg]
+    obtain ⟨a, b, hb, hqr⟩ := Rat.eq_quot (r - q)
+    rw [hqr] at this ⊢
+    rw [ratPow_def (by linarith) a hb] at this
+    cases a with
+    | ofNat a =>
+      by_contra; simp_all
+      field_simp at this
+      simp at this
+      linarith
+    | negSucc a =>
+      contrapose! this
+      simp_all; field_simp
+      nth_rw 2 [show (1 : Real) = 1 / 1 by simp]; gcongr
+      rw [show (1 : Real) = 1 ^ (a + 1) by simp]; gcongr
+      have := (root_mono (x := x) (y := 1) (by linarith) (by simp) (n := b) (by omega)).mp hx
+      rwa [show (1 : Real) = 1 ^ b by simp, root_of_pow (by simp) (by omega)] at this
+
+theorem Real.ratPow_mono_of_lt_one {x : Real} (hx0 : 0 < x) (hx : x < 1) {q r : ℚ} : x ^ q > x ^ r ↔ q < r := by
+  constructor
+  · intro h
+    have : x ^ q > 0 := ratPow_pos (by linarith) q
+    have : x ^ r * (1 / x ^ q) < 1 := by
+      field_simp; assumption
+    rw [← ratPow_neg (by linarith), ← ratPow_add (by linarith)] at this
+    ring_nf at this
+    rw [Rat.lt_iff_sub_pos]
+    obtain ⟨a, b, hb, hqr⟩ := Rat.eq_quot (r - q)
+    rw [hqr] at this ⊢
+    rw [ratPow_def (by linarith) a hb] at this
+    cases a with
+    | ofNat a => by_contra; simp_all
+    | negSucc a =>
+      contrapose! this
+      simp_all; field_simp
+      rw [show (1 : Real) = 1 / 1 by simp]; gcongr
+      rw [show (0 : Real) = 0 ^ (a + 1) by simp]; gcongr
+      on_goal 2 => simp
+      on_goal 2 => rw [show (1 : Real) = 1 ^ (a + 1) by simp]; gcongr
+      on_goal 1 2 =>
+        have := (root_mono (x := x) (y := 0) (by linarith) (by simp) (n := b) (by omega)).mp hx0
+        rw [← (pow_eq_zero 0 b hb).mpr (by rfl), root_of_pow (by simp) (by omega)] at this
+      assumption; exact le_of_lt this
+      have := (root_mono (x := 1) (y := x) (by linarith) (le_of_lt hx0) (n := b) (by omega)).mp hx
+      rw [show (1 : Real) = 1 ^ b by simp, root_of_pow (by simp) (by omega)] at this
+      exact le_of_lt this
+  · intro h
+    contrapose! h
+    have : x ^ r > 0 := ratPow_pos (by linarith) r
+    have : x ^ q * (1 / x ^ r) ≤ 1 := by
+      field_simp; assumption
+    rw [← ratPow_neg (by linarith), ← ratPow_add (by linarith)] at this
+    ring_nf at this
+    rw [Rat.le_iff_sub_nonneg]
+    obtain ⟨a, b, hb, hqr⟩ := Rat.eq_quot (q - r)
+    rw [hqr] at this ⊢
+    rw [ratPow_def (by linarith) a hb] at this
+    cases a with
+    | ofNat a => field_simp; simp
+    | negSucc a =>
+      contrapose! this
+      simp_all
+      rw [show (1 : Real) = 1⁻¹ by simp]; gcongr
+      rw [show (0 : Real) = 0 ^ (a + 1) by simp]; gcongr
+      on_goal 2 => rw [show (1 : Real) = 1 ^ (a + 1) by simp]; gcongr
+      on_goal 1 2 =>
+        have := (root_mono (x := x) (y := 0) (by linarith) (by simp) (n := b) (by omega)).mp hx0
+        rw [← (pow_eq_zero 0 b hb).mpr (by rfl), root_of_pow (by simp) (by omega)] at this
+      assumption; exact le_of_lt this
+      have := (root_mono (x := 1) (y := x) (by linarith) (le_of_lt hx0) (n := b) (by omega)).mp hx
+      rwa [show (1 : Real) = 1 ^ b by simp, root_of_pow (by simp) (by omega)] at this
+
+theorem Real.ratPow_mul {x y : Real} (hx : x > 0) (hy : y > 0) (q : ℚ) : (x * y) ^ q = x ^ q * y ^ q := by
+  obtain ⟨a1, b1, hb1, rfl⟩ := Rat.eq_quot q
+  rw [ratPow_def hx a1 hb1, ratPow_def hy a1 hb1, ratPow_def (by nlinarith) a1 hb1,
+      root_mul (le_of_lt hx) (le_of_lt hy) hb1, mul_zpow]
+
+/--
+习题 5.6.3
+-/
+theorem Real.pow_even (x : Real) {n : ℕ} (hn : Even n) : x ^ n ≥ 0 := by
+  obtain ⟨n, rfl⟩ := hn
+  rw [show n + n = n * 2 by ring, ← pow_mul]
+  nlinarith
+
+/--
+习题 5.6.4
+-/
+theorem Real.abs_eq_sqrt (x : Real) : |x| = (x ^ 2).root 2 := by
+  obtain h | h | h := x.trichotomous' 0
+  · rw [root_of_pow (le_of_lt h) (by simp), _root_.abs_of_pos h]
+  · rw [eq_root_iff_pow_eq (by nlinarith) (by simp) (by simp)]; simp
+  · simp [h]
+    rw [show (0 : Real) = 0 ^ 2 by simp, root_of_pow (by simp) (by simp)]
+    simp
+
+/--
+习题 5.6.5
+-/
+theorem Real.max_ratPow {x y : Real} (hx : x > 0) (hy : y > 0) {q : ℚ} (hq : q > 0) :
+    max (x ^ q) (y ^ q) = (max x y) ^ q := by
+  wlog h : x ≥ y
+  · specialize this hy hx hq (by linarith)
+    rwa [max_comm, max_comm x _]
+  obtain h | h := le_of_lt_or_eq h
+  · have := (ratPow_mono hx hy hq).mp h
+    grind
+  · simp [h]
+
+theorem Real.min_ratPow {x y : Real} (hx : x > 0) (hy : y > 0) {q : ℚ} (hq : q > 0) :
+    min (x ^ q) (y ^ q) = (min x y) ^ q := by
+  wlog h : x ≥ y
+  · specialize this hy hx hq (by linarith)
+    rwa [min_comm, min_comm x _]
+  obtain h | h := le_of_lt_or_eq h
+  · have := (ratPow_mono hx hy hq).mp h
+    grind
+  · simp [h]
+
+theorem Real.max_ratPow_neg {x y : Real} (hx : x > 0) (hy : y > 0) {q : ℚ} (hq : q < 0) :
+    max (x ^ q) (y ^ q) = (min x y) ^ q := by
+  wlog h : x ≥ y
+  · specialize this hy hx hq (by linarith)
+    rwa [max_comm, min_comm]
+  obtain h | h := le_of_lt_or_eq h
+  · have : 1 / x ^ (-q) < 1 / y ^ (-q) := by
+      gcongr
+      exact ratPow_pos hy (-q)
+      exact (ratPow_mono hx hy (q := -q) (by simp [hq])).mp h
+    rw [show q = - -q by simp, ratPow_neg hx, ratPow_neg hy,
+        max_eq_right_of_lt this, min_eq_right_of_lt h, ← ratPow_neg hy]
+  · simp [h]
+
+theorem Real.min_ratPow_neg {x y : Real} (hx : x > 0) (hy : y > 0) {q : ℚ} (hq : q < 0) :
+    min (x ^ q) (y ^ q) = (max x y) ^ q := by
+  wlog h : x ≥ y
+  · specialize this hy hx hq (by linarith)
+    rwa [min_comm, max_comm]
+  obtain h | h := le_of_lt_or_eq h
+  · have : 1 / x ^ (-q) < 1 / y ^ (-q) := by
+      gcongr
+      exact ratPow_pos hy (-q)
+      exact (ratPow_mono hx hy (q := -q) (by simp [hq])).mp h
+    rw [show q = - -q by simp, ratPow_neg hx, ratPow_neg hy,
+        min_eq_left_of_lt this, max_eq_left_of_lt h, ← ratPow_neg hx]
+  · simp [h]
+
+example : ∀ (x : Real), x > 0 → x ^ (0 : ℚ) = 1 := by
+  intro x hx
+  have := Real.ratPow_eq_pow hx 0
+  push_cast at this
+  simp [this]
 
 end Chapter5
